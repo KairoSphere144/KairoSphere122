@@ -1,7 +1,7 @@
 # Feature resolution and production gates
 
 **Status:** Reviewable engineering decision record  
-**Baseline:** `main` at the time this record is opened  
+**Baseline:** `main` at commit `6954585970625b68e56d87cf4dce9e38dec419c9`  
 **Purpose:** Resolve what feature work is for, what is complete, and what is eligible to become production behavior.
 
 ## Product outcome
@@ -9,6 +9,22 @@
 KairoSphere is an organization-scoped industrial supplier intelligence, sourcing, procurement and warehouse operations system, initially for Suriname. A feature is valuable only when it advances a traceable business workflow, protects data and authority boundaries, or improves reliability of those workflows.
 
 The production baseline is the smallest secure, testable version that can complete its declared operations. A visible route, form, register or database table is not proof that the associated workflow is complete.
+
+## Sources used for this decision
+
+This disposition was cross-checked against the current `main` branch, not inferred from feature names alone:
+
+- `README.md` — declared product scope and explicit implementation boundary.
+- `docs/SUPPLIER_TO_PROCUREMENT_WORKFLOW.md` — end-to-end business process and controls.
+- `docs/architecture/operating-model.md` — presentation, domain, data and persistence boundaries.
+- `docs/architecture/data-contracts.md` — entity relationships and required evidence.
+- `docs/architecture/page-route-module-bindings.md` — route-to-module and data bindings.
+- `docs/security/owner-admin-client-isolation.md` — proposed access model; its status explicitly says it is not proof of implementation.
+- `docs/engineering/retirement-register.md` — legacy opportunity module and data disposition.
+- `.github/workflows/ci.yml` and `.github/workflows/static.yml` — test/build and Pages deployment behavior.
+- Current `main` application/module files and the GitHub branch/PR comparison available at review time.
+
+These sources have different authority: README/workflow documents state intended product behavior; implementation and tests establish actual behavior; security architecture documents define requirements but do not prove that live policies pass.
 
 ## Current feature disposition against `main`
 
@@ -30,7 +46,7 @@ The production baseline is the smallest secure, testable version that can comple
 
 ## Repository branch disposition
 
-Repository inspection found no open pull requests. The only non-`main` branch returned by branch search was `feature/kairosphere-foundation-import`.
+At the initial branch/PR inspection, no open pull requests were returned. Branch search returned `feature/kairosphere-foundation-import` as a non-`main` branch.
 
 Comparison against `main` reports **0 commits ahead and 24 behind**. It contains no unique commits to merge into the current production baseline. Decision: **do not merge**. Treat it as stale/superseded; archive or delete only after the owner confirms no local work or external dependency remains. This record does not delete or modify that branch.
 
@@ -84,6 +100,13 @@ Use two separate test organizations and users:
 For every feature branch or PR, record: purpose; current `main` behavior; changed files/data; workflow state added; security/tenant impact; tests and exact results; decision (**keep, revise, defer, retire**); remaining work.
 
 Do not merge a branch merely because its name sounds relevant or it adds a screen. Merge only the reviewed delta that passes the acceptance contract. Production deployment and live migrations remain separate approval gates.
+
+## Validation evidence for this PR
+
+- Changed scope: one engineering decision document; no app code, schema, migration, secrets, live data or production configuration changed.
+- GitHub Actions **KairoSphere CI** on commit `0e738dfbb00b2cbad78e9af0146352dc7e03bde5`: completed successfully (unit tests and production build job).
+- Codex PR review was still running at the last observed PR snapshot; treat it as pending until its final result is posted.
+- PR #12 was reported mergeable by GitHub at the last metadata check. Recheck the latest head/status checks before merging.
 
 ## Immediate sequence
 
