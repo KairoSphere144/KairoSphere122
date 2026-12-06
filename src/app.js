@@ -4,11 +4,34 @@ import { listRecords, createRecord, createOrganization, getOrganizations } from 
 import { validate } from "./domain/workflow.js";
 import { dashboard } from "./modules/dashboard.js";
 import { createSessionRequestGuard, runSessionMutation } from "./core/session-guard.js";
+import { subscribeToProcurementEvents } from "./core/procurement-realtime.js";
 
 const root=document.querySelector("#app");
 const state={user:null,org:null,route:location.hash.slice(1)||"dashboard"};
 const sessionGuard=createSessionRequestGuard();
 let activeSessionTicket=sessionGuard.activate(null).ticket;
+let procurementChannel=null;
+function stopProcurementRealtime(){const previous=procurementChannel;procurementChannel=null;if(previous&&supabase)void supabase.removeChannel(previous);}
+function connectProcurementRealtime(ticket,organizationId){
+ stopProcurementRealtime();
+ const userId=state.user?.id;
+ const statusNode=document.querySelector("#realtime-status");
+ if(!statusNode||!userId||!isCurrentSession(ticket,userId))return;
+ statusNode.textContent="Connecting live updates…";
+ procurementChannel=subscribeToProcurementEvents(supabase,organizationId,event=>{
+  if(!isCurrentSession(ticket,userId)||state.org?.id!==organizationId)return;
+  const label=event?.event==="approval.recorded"?"Approval recorded":"Purchase order status changed";
+  const currentStatus=document.querySelector("#realtime-status");
+  if(currentStatus)currentStatus.textContent="Live · "+label;
+  void render(ticket);
+ },(status,error)=>{
+  if(!isCurrentSession(ticket,userId)||state.org?.id!==organizationId)return;
+  const currentStatus=document.querySelector("#realtime-status");
+  if(!currentStatus)return;
+  currentStatus.textContent=status==="SUBSCRIBED"?"Live updates connected":status==="CHANNEL_ERROR"||status==="TIMED_OUT"?"Live updates unavailable":"Live updates "+String(status).toLowerCase();
+  if(error)console.error("Procurement Realtime subscription error:",error.message||error);
+ });
+}
 function isCurrentSession(ticket,userId=state.user?.id){return Boolean(userId)&&state.user?.id===userId&&sessionGuard.isCurrent(ticket);}
 const el=(tag,attrs={},children=[])=>{const n=document.createElement(tag);for(const [k,v] of Object.entries(attrs)){if(k==="text")n.textContent=v;else if(k==="className")n.className=v;else if(k.startsWith("on"))n.addEventListener(k.slice(2).toLowerCase(),v);else if(v!=null)n.setAttribute(k,v);}for(const c of children)n.append(c instanceof Node?c:document.createTextNode(String(c)));return n;};
 const msg=(node,text)=>{node.textContent=text;};
@@ -29,7 +52,7 @@ function shell(){
  root.replaceChildren();const frame=el("div",{className:"frame"}),side=el("aside",{className:"sidebar"});
  side.append(el("a",{className:"brand",href:"#dashboard"},[el("span",{className:"brand-mark",text:"K"}),el("span",{text:"KairoSphere"})]),el("p",{className:"side-label",text:"OPERATIONS"}));
  const nav=el("nav",{className:"nav"});for(const [key,item] of Object.entries(modules)){nav.append(el("a",{className:"nav-link"+(state.route===key?" active":""),href:"#"+key},[el("span",{className:"nav-icon",text:item.icon}),el("span",{text:item.label})]));}side.append(nav,el("div",{className:"side-foot"},[el("span",{text:state.org?.name||"Workspace"}),el("button",{className:"text-button",text:"Sign out",onClick:()=>supabase.auth.signOut()})]));
- const main=el("main",{className:"main"});main.append(el("header",{className:"topbar"},[el("strong",{text:modules[state.route]?.label||"Overview"}),el("span",{className:"user",text:state.user?.email||""})]),el("section",{className:"content",id:"content"}));frame.append(side,main);root.append(frame);
+ const main=el("main",{className:"main"});main.append(el("header",{className:"topbar"},[el("strong",{text:modules[state.route]?.label||"Overview"}),el("span",{className:"realtime-status",id:"realtime-status","aria-live":"polite",text:"Live updates connecting…"}),el("span",{className:"user",text:state.user?.email||""})]),el("section",{className:"content",id:"content"}));frame.append(side,main);root.append(frame);
 }
 function field(spec){const label=el("label",{className:"field"});label.append(el("span",{text:spec.label+(spec.required?" *":"")}));let input;if(spec.type==="textarea")input=el("textarea",{name:spec.name,required:spec.required?"required":null,rows:"3"});else if(spec.type==="select"){input=el("select",{name:spec.name});for(const x of spec.options)input.append(el("option",{value:x,text:x.replaceAll("_"," ")}));}else input=el("input",{name:spec.name,type:spec.type||"text",required:spec.required?"required":null,min:spec.min,max:spec.max,maxlength:spec.maxLength,step:spec.step});label.append(input);return label;}
 async function moduleView(key,ticket){
@@ -86,8 +109,8 @@ async function moduleView(key,ticket){
  return panel.append(layout),panel;
 }
 async function render(ticket=activeSessionTicket){const target=document.querySelector("#content");if(!target||!isCurrentSession(ticket))return;target.replaceChildren(el("p",{className:"muted",text:"Loading…"}));try{const panel=await moduleView(state.route,ticket);if(!isCurrentSession(ticket)||target!==document.querySelector("#content"))return;target.replaceChildren(panel);}catch(err){if(isCurrentSession(ticket))target.replaceChildren(el("p",{className:"notice error",text:err.message}));}}
-async function loadWorkspace(ticket){const orgs=await getOrganizations(supabase);if(!isCurrentSession(ticket))return;state.org=orgs[0]||null;if(!state.org){organizationScreen(ticket);return;}shell();await render(ticket);}
-async function start(user){const {ticket}=sessionGuard.activate(user?.id??null);activeSessionTicket=ticket;state.user=user;state.org=null;root.replaceChildren();if(!user){authScreen();return;}root.append(el("p",{className:"muted",text:"Loading workspace…"}));try{await loadWorkspace(ticket);}catch(err){if(isCurrentSession(ticket,user.id))root.replaceChildren(el("p",{className:"notice error",text:err.message}));}}
+async function loadWorkspace(ticket){const orgs=await getOrganizations(supabase);if(!isCurrentSession(ticket))return;state.org=orgs[0]||null;if(!state.org){stopProcurementRealtime();organizationScreen(ticket);return;}shell();connectProcurementRealtime(ticket,state.org.id);await render(ticket);}
+async function start(user){stopProcurementRealtime();const {ticket}=sessionGuard.activate(user?.id??null);activeSessionTicket=ticket;state.user=user;state.org=null;root.replaceChildren();if(!user){authScreen();return;}root.append(el("p",{className:"muted",text:"Loading workspace…"}));try{await loadWorkspace(ticket);}catch(err){if(isCurrentSession(ticket,user.id))root.replaceChildren(el("p",{className:"notice error",text:err.message}));}}
 window.addEventListener("hashchange",()=>{state.route=location.hash.slice(1)||"dashboard";if(state.user&&state.org){shell();void render(activeSessionTicket);}});
 async function boot(){if(!configured){root.textContent="Supabase configuration is required.";return;}const {data:{session}}=await supabase.auth.getSession();await start(session?.user||null);supabase.auth.onAuthStateChange((_event,session)=>queueMicrotask(()=>void start(session?.user||null)));}
 void boot();
