@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { PROCUREMENT_REALTIME_EVENTS, subscribeToProcurementEvents } from "../src/core/procurement-realtime.js";
 
 function fakeClient() {
-  const calls = { topic: null, options: null, listeners: [], status: null };
+  const calls = { topic: null, options: null, listeners: [], status: null, channel: null };
   const channel = {
     on(type, filter, callback) {
       calls.listeners.push({ type, filter, callback });
@@ -30,7 +30,7 @@ test("subscribes only to the selected organization's private procurement topic",
   const onStatus = () => {};
   const channel = subscribeToProcurementEvents(client, "org-123", onEvent, onStatus);
 
-  assert.equal(channel, channel);
+  assert.equal(channel, client.calls.channel);
   assert.equal(client.calls.topic, "org:org-123:procurement");
   assert.deepEqual(client.calls.options, { config: { private: true } });
   assert.equal(client.calls.listeners.length, 2);
