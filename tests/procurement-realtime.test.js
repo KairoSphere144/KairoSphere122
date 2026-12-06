@@ -19,6 +19,7 @@ function fakeClient() {
     channel(topic, options) {
       calls.topic = topic;
       calls.options = options;
+      calls.channel = channel;
       return channel;
     }
   };
