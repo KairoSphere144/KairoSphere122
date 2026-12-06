@@ -37,7 +37,7 @@ The trigger function uses an empty search path, fully qualifies database objects
 
 ## Current verification limits
 
-- Unit tests cover the channel topic, private-channel option, event names, callback registration, and invalid inputs.
+- Exact-head GitHub Actions run **47700364305** completed successfully for commit `11b3baf00403a9f39e410df46c09faae04d9f772`; locked dependency install, `npm test`, and `npm run build` all passed.
 - The SQL proposal has not been executed.
 - No Supabase development branch was created because it incurs hourly cost.
 - No production schema, Realtime setting, data, or permissions were changed.
