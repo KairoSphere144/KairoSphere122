@@ -169,3 +169,7 @@ button:disabled { opacity: .65; cursor: wait; }
  .flow-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
  .auth-card { padding: 22px; }
 }
+
+
+.realtime-status { color: var(--muted, #8fa2b8); font-size: 0.72rem; white-space: nowrap; }
+@media (max-width: 720px) { .realtime-status { display: none; } }
